@@ -125,6 +125,9 @@ public final class GameView extends View {
     private final RectF hitVol;
     private int hoverC;
     private int hoverR;
+    private boolean pointerActive;
+    private float pointerX;
+    private float pointerY;
     private float kx;
     private float ky;
     private MoveAnim moveAnim;
@@ -632,11 +635,26 @@ public final class GameView extends View {
         }
         this.fill.setAlpha(KotlinVersion.MAX_COMPONENT_VALUE);
         float pup = ay * 0.19f;
+        float maxX = Math.max(0.0f, (eyeW * 0.5f) - (pup * 0.75f));
+        float maxY = Math.max(0.0f, (eyeH * 0.5f) - (pup * 0.75f));
         int[] iArr2 = {-1, 1};
         for (int i2 = 0; i2 < 2; i2++) {
             int sign = iArr2[i2];
             float ex2 = (cx + (sign * off)) - ((sign * eyeW) * 0.06f);
-            sprite(canvas, R.drawable.ui_pupil, ex2 - pup, ((eyeH * 0.06f) + eyeY) - pup, ex2 + pup, (0.06f * eyeH) + eyeY + pup, a);
+            float ey2 = (eyeH * 0.06f) + eyeY;
+            float px = ex2;
+            float py = ey2;
+            if (this.pointerActive) {
+                float dx = this.pointerX - ex2;
+                float dy = this.pointerY - ey2;
+                float dist = (float) Math.sqrt((double) ((dx * dx) + (dy * dy)));
+                if (dist > 0.001f) {
+                    float atten = Math.min(1.0f, dist / (ay * 2.5f));
+                    px += (dx / dist) * maxX * atten;
+                    py += (dy / dist) * maxY * atten;
+                }
+            }
+            sprite(canvas, R.drawable.ui_pupil, px - pup, py - pup, px + pup, py + pup, a);
         }
         float mw = ax * 0.42f;
         float mh = mw / aspectOf(R.drawable.ui_crescent);
@@ -860,6 +878,9 @@ public final class GameView extends View {
                 break;
             case 3:
                 this.dragged = true;
+                this.pointerActive = false;
+                this.hoverR = -1;
+                this.hoverC = -1;
                 break;
         }
         invalidate();
@@ -869,8 +890,16 @@ public final class GameView extends View {
     @Override // android.view.View
     public boolean onGenericMotionEvent(MotionEvent event) {
         Intrinsics.checkNotNullParameter(event, "event");
-        if (event.getActionMasked() == 7 || event.getActionMasked() == 9) {
+        int action = event.getActionMasked();
+        if (action == 7 || action == 9) {
             updateHover(event.getX(), event.getY());
+            invalidate();
+            return true;
+        }
+        if (action == 10) {
+            this.pointerActive = false;
+            this.hoverR = -1;
+            this.hoverC = -1;
             invalidate();
             return true;
         }
@@ -880,6 +909,9 @@ public final class GameView extends View {
     private final void updateHover(float sxp, float syp) {
         float x = sxp / this.kx;
         float y = syp / this.ky;
+        this.pointerX = x;
+        this.pointerY = y;
+        this.pointerActive = true;
         if (x >= 60.0f && x < 420.0f && y >= 60.0f && y < 420.0f) {
             this.hoverC = RangesKt.coerceIn((int) ((x - 60.0f) / 40.0f), 0, 8);
             this.hoverR = RangesKt.coerceIn((int) ((y - 60.0f) / 40.0f), 0, 8);
