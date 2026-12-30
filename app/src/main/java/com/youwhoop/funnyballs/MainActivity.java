@@ -3,6 +3,7 @@ package com.youwhoop.funnyballs;
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import kotlin.Metadata;
 import kotlin.jvm.internal.Intrinsics;
 /* compiled from: MainActivity.kt */
@@ -37,9 +38,55 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Only the top-right X may exit; block back/menu/escape/app-switch and mouse right-click. */
+    private static boolean isExitKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_BACK
+                || keyCode == KeyEvent.KEYCODE_MENU
+                || keyCode == KeyEvent.KEYCODE_ESCAPE
+                || keyCode == KeyEvent.KEYCODE_APP_SWITCH
+                || keyCode == KeyEvent.KEYCODE_HOME;
+    }
+
+    private static boolean isSecondaryButton(MotionEvent event) {
+        int bs = event.getButtonState();
+        return (bs & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY | MotionEvent.BUTTON_BACK)) != 0;
+    }
+
+    @Override // android.app.Activity, android.view.Window.Callback
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isExitKey(event.getKeyCode())) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override // android.app.Activity
+    public void onBackPressed() {
+        // Intentionally empty: exiting is only allowed via the top-right X button.
+    }
+
+    @Override // android.app.Activity, android.view.Window.Callback
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (isSecondaryButton(event)) {
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override // android.app.Activity, android.view.Window.Callback
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (isSecondaryButton(event)) {
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
     @Override // android.app.Activity, android.view.KeyEvent.Callback
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         Intrinsics.checkNotNullParameter(event, "event");
+        if (isExitKey(keyCode)) {
+            return true;
+        }
         GameView gameView = this.gameView;
         if (gameView == null) {
             Intrinsics.throwUninitializedPropertyAccessException("gameView");

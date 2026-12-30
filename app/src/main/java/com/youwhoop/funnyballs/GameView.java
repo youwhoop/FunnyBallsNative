@@ -1,5 +1,6 @@
 package com.youwhoop.funnyballs;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -113,12 +114,13 @@ public final class GameView extends View {
     private final int[] dsIds;
     private final RectF dst;
     private final GameEngine engine;
-    private boolean eyeActive;
+    private boolean eyeActive = true;
     private final Paint fill;
     private String heroName;
     private final RectF hitBtn1;
     private final RectF hitBtn2;
     private final RectF hitBtn3;
+    private final RectF hitWinX;
     private final RectF hitDlgStart;
     private final RectF hitRow1;
     private final RectF hitRow2;
@@ -188,6 +190,7 @@ public final class GameView extends View {
         this.hitBtn1 = new RectF();
         this.hitBtn2 = new RectF();
         this.hitBtn3 = new RectF();
+        this.hitWinX = new RectF();
         this.hitDlgStart = new RectF();
         RectF[] rectFArr = new RectF[3];
         for (int i = 0; i < 3; i++) {
@@ -484,7 +487,7 @@ public final class GameView extends View {
         if (this.dialog != 0) {
             drawDialog(canvas);
         }
-        if (now < this.nextStepAt || this.moveAnim != null || this.boomAnim != null || this.engine.getBusy()) {
+        if (now < this.nextStepAt || this.moveAnim != null || this.boomAnim != null || this.engine.getBusy() || (this.eyeActive && activeBallCell() >= 0)) {
             postInvalidateOnAnimation();
         }
     }
@@ -541,10 +544,29 @@ public final class GameView extends View {
         canvas.drawText(String.valueOf(this.bestScore), this.kx * SCORE_X, this.ky * 60.0f, this.txt);
     }
 
+    /** The ball that opens its eyes: selected (activated) ball first, then the hovered ball. */
+    private final int activeBallCell() {
+        if (this.engine.getHasSelection()) {
+            int sr = this.engine.getSelRow();
+            int sc = this.engine.getSelCol();
+            if (sr >= 0 && sr < 9 && sc >= 0 && sc < 9 && this.engine.getBoard()[sr][sc] != 0) {
+                return (sr * 9) + sc;
+            }
+        }
+        int r = this.hoverR;
+        int c = this.hoverC;
+        if (r >= 0 && r < 9 && c >= 0 && c < 9 && this.engine.getBoard()[r][c] != 0) {
+            return (r * 9) + c;
+        }
+        return -1;
+    }
+
     private final void drawBalls(Canvas canvas, long now) {
         float scale;
         float alpha;
         MoveAnim moving = this.moveAnim;
+        int active = this.eyeActive ? activeBallCell() : -1;
+        float bob = -3.0f * Math.abs((float) Math.sin(((double) now) / 190.0d));
         int r = 0;
         while (r < 9) {
             int c = 0;
@@ -553,6 +575,8 @@ public final class GameView extends View {
                 if (v != 0) {
                     int cell = (r * 9) + c;
                     if (moving == null || cell != moving.getDestCell() || now - moving.getStart() >= moving.getDur()) {
+                        boolean awake = cell == active;
+                        float cy = cellCy(r) + (awake ? bob : 0.0f);
                         Long born = this.spawnAt.get(Integer.valueOf(cell));
                         if (born != null) {
                             float t = ((float) (now - born.longValue())) / 240.0f;
@@ -561,16 +585,14 @@ public final class GameView extends View {
                                 float alpha2 = Math.min(1.0f, 1.6f * t);
                                 scale = scale2;
                                 alpha = alpha2;
-                                boolean selected = !this.engine.getHasSelection() && this.engine.getSelRow() == r && this.engine.getSelCol() == c;
-                                drawBall(canvas, cellCx(c), cellCy(r), v, !this.eyeActive || selected, scale, alpha);
+                                drawBall(canvas, cellCx(c), cy, v, awake, scale, alpha);
                             } else {
                                 this.spawnAt.remove(Integer.valueOf(cell));
                             }
                         }
                         scale = 1.0f;
                         alpha = 1.0f;
-                        boolean selected2 = !this.engine.getHasSelection() && this.engine.getSelRow() == r && this.engine.getSelCol() == c;
-                        drawBall(canvas, cellCx(c), cellCy(r), v, !this.eyeActive || selected2, scale, alpha);
+                        drawBall(canvas, cellCx(c), cy, v, awake, scale, alpha);
                     }
                 }
                 c++;
@@ -763,6 +785,7 @@ public final class GameView extends View {
     }
 
     private final void drawWindowButtons(Canvas canvas) {
+        this.hitWinX.set(608.0f, 0.0f, 639.0f, 27.0f);
         sprite$default(this, canvas, R.drawable.ui_win_plate, 588.6f, 1.0f, 609.4f, 21.8f, 0, 64, null);
         sprite$default(this, canvas, R.drawable.ui_win_bar, 594.5f, 7.0f, 603.5f, 16.0f, 0, 64, null);
         sprite$default(this, canvas, R.drawable.ui_win_plate, 612.5f, 1.0f, 633.3f, 21.8f, 0, 64, null);
@@ -922,6 +945,11 @@ public final class GameView extends View {
     }
 
     private final void onClick(float x, float y) {
+        if (this.hitWinX.contains(x, y)) {
+            play(this.sBtn, 0.6f);
+            ((Activity) getContext()).finish();
+            return;
+        }
         if (this.dialog == 2 || this.dialog == 3) {
             this.dialog = 0;
             play(this.sBtn, ROW_TXT_DY);
